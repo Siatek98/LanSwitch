@@ -1,0 +1,33 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: client/go.mod
+          cache: false
+      - run: pip install ruff
+      - run: ruff check .
+      - name: Go vet, test and Windows build
+        working-directory: client
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test ./...
+          GOOS=windows go build -buildvcs=false -o /dev/null .
+          go test -buildvcs=false -c -o /tmp/lanswitch-client.test .
+      - name: Python tests, including Go/Python TLS interoperability
+        env:
+          LANSWITCH_TEST_BINARY: /tmp/lanswitch-client.test
+        run: python -m unittest -v
